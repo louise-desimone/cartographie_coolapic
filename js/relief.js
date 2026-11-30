@@ -270,9 +270,15 @@ function afficherRelief(THREE, OrbitControls, grille) {
     graduations[3].textContent = profondeurMax + " m";
     document.getElementById("pied").hidden = false;
     const etiquettes = grille.sites.map((site) => {
-        const element = document.createElement("span");
-        element.className = site.id === siteActif.id ? "repere actif" : "repere";
+        // Les autres sites visibles sur le relief mènent à leur propre vue 3D.
+        const actif = site.id === siteActif.id;
+        const element = document.createElement(actif ? "span" : "a");
+        element.className = actif ? "repere actif" : "repere";
         element.textContent = site.nom;
+        if (!actif) {
+            element.href = "relief_3d.html?site=" + encodeURIComponent(site.id);
+            element.title = "Voir " + site.nom + " en 3D";
+        }
         vue.append(element);
 
         const point = new THREE.Mesh(

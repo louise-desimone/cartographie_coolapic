@@ -40,7 +40,23 @@ def lire_sites(chemin):
     return sites
 
 
-def relief_site(site, dalles, rayon):
+def reperes_sites(sites, site, altitudes, valides, pas, demi_taille):
+    """Site choisi en premier, puis les autres sites situés sur la grille."""
+    taille = 2 * demi_taille + 1
+    reperes = []
+    for autre in [site] + [s for s in sites if s["id"] != site["id"]]:
+        colonne = round((autre["x"] - site["x"]) / pas) + demi_taille
+        ligne = round((site["y"] - autre["y"]) / pas) + demi_taille
+        if 0 <= colonne < taille and 0 <= ligne < taille and valides[ligne, colonne]:
+            reperes.append({
+                "id": autre["id"], "nom": autre["nom"], "ville": autre["ville"],
+                "x": colonne * pas, "z": ligne * pas,
+                "altitude": round(float(altitudes[ligne, colonne]), 2),
+            })
+    return reperes
+
+
+def relief_site(site, dalles, rayon, sites=()):
     x, y = site["x"], site["y"]
     if not any(dalle.couvre(x, y) for dalle in dalles):
         return None
@@ -76,7 +92,6 @@ def relief_site(site, dalles, rayon):
     if not (diagonale & (triangle_haut | triangle_bas)).any():
         return None
 
-    centre = demi_taille * pas
     return {
         "colonnes": taille, "lignes": taille, "pas": pas,
         # Lambert-93 du premier point (nord-ouest) : X = x0 + colonne × pas,
@@ -85,10 +100,7 @@ def relief_site(site, dalles, rayon):
         "altitudes": [round(float(z), 2) if valide else None
                       for z, valide in zip(altitudes.flat, valides.flat)],
         "sources": sorted({f"{dalle.source} ({dalle.pas:g} m)" for dalle in voisines}),
-        "sites": [{
-            "id": site["id"], "nom": site["nom"], "ville": site["ville"],
-            "x": centre, "z": centre, "altitude": round(float(altitudes[demi_taille, demi_taille]), 2),
-        }],
+        "sites": reperes_sites(sites, site, altitudes, valides, pas, demi_taille),
     }
 
 
@@ -114,8 +126,8 @@ def main():
                          help="dossier des dalles Litto3D en Lambert-93, sous-dossiers MNT1m ou MNT5m")
     analyse.add_argument("--sites", type=Path, default=FICHIER_SITES, help="GeoJSON des sites")
     analyse.add_argument("--sortie", type=Path, default=DEPOT / "relief", help="dossier de sortie")
-    analyse.add_argument("--rayon", type=int, default=220,
-                         help="demi-largeur en mètres autour de chaque site (220 par défaut)")
+    analyse.add_argument("--rayon", type=int, default=300,
+                         help="demi-largeur en mètres autour de chaque site (300 par défaut)")
     analyse.add_argument("--telecharger", action="store_true",
                          help="cherche et télécharge les paquets Shom manquants (7-Zip requis)")
     options = analyse.parse_args()
@@ -143,7 +155,7 @@ def main():
     modeles.mkdir(exist_ok=True)
     disponibles = []
     for site in sites:
-        relief = relief_site(site, dalles, options.rayon)
+        relief = relief_site(site, dalles, options.rayon, sites)
         if relief is None:
             print(f"  {site['nom']} : couverture Litto3D exploitable absente des dalles locales.")
             continue

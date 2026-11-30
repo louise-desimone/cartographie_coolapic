@@ -51,7 +51,7 @@ une boussole, les isobathes étiquetées et, là où l'OFB les a cartographiés
 que la carte.
 
 Les options `--mnt` et `--rayon` permettent de choisir le dossier des dalles et
-l’emprise autour du site (220 m de chaque côté par défaut).
+l’emprise autour du site (300 m de chaque côté par défaut, pour voir les sites voisins).
 `--telecharger` recherche les paquets manquants dans les collections
 méditerranéennes du Shom configurées dans `outils/profondeur_sites.py` et
 télécharge les paquets trouvés si 7-Zip est installé.
