@@ -8,8 +8,8 @@ desktop.ini
 # Pages de test temporaires
 _test_*.html
 
-# MNT (plusieurs centaines de Mo) : seuls le fichier d'explication et une
-# dalle d'exemple (ajoutée avec « git add -f ») sont suivis
+# MNT (environ 1 Go) : seul le fichier d'explication est suivi. La carte
+# n'utilise que les résultats (GeoJSON, relief/).
 mnt/*
 !mnt/LISEZMOI.md
 

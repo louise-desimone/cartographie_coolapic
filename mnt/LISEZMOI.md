@@ -30,15 +30,12 @@ Une fois les profondeurs et les reliefs calculés, ces fichiers peuvent être
 supprimés : les résultats sont dans `geojson/sites_de_plongee.geojson` et
 `relief/`. Gardez-les pour relancer les scripts après un ajout de site.
 
-## Dalle d'exemple
+## Format d'une dalle
 
-Une seule dalle est versionnée, pour montrer à quoi ressemble un MNT et
-pouvoir lancer le script sans rien télécharger :
-
-`litto3d/LITTO3D_PACA_2015_PACK_DL/0910_6235/LITTO3D_FRA_0912_6233_20150529_LAMB93_RGF93_IGN69/MNT1m/LITTO3D_FRA_0912_6233_MNT_20150128_LAMB93_RGF93_IGN69.asc`
-
-Elle couvre 1 km² autour de la Petite Calanque (île Verte, La Ciotat). C'est
-une grille texte (format ASCII ESRI) de 1 000 × 1 000 cellules de 1 m :
+La carte en ligne n'a pas besoin de ces fichiers. Par exemple, la dalle
+`LITTO3D_FRA_0912_6233_MNT_20150128_LAMB93_RGF93_IGN69.asc` (paquet
+`0910_6235`) couvre 1 km² autour de la Petite Calanque (île Verte, La Ciotat).
+C'est une grille texte (format ASCII ESRI) de 1 000 × 1 000 cellules de 1 m :
 
 ```
 ncols 1000             nombre de colonnes
