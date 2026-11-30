@@ -14,7 +14,8 @@ Lancement, avec le Python d'ArcGIS Pro (GDAL y est fourni) :
 Options :
     --telecharger   télécharge les paquets Litto3D manquants depuis le Shom
                     (environ 80 Mo par paquet ; 7-Zip requis) ; seuls les
-                    MNT à 1 m sont gardés, dans le dossier mnt/ ;
+                    MNT à 1 m (et la bathymétrie à 5 m du Languedoc-Roussillon
+                    2011) sont gardés, dans le dossier mnt/ ;
     --inventaire    liste seulement les paquets nécessaires, sans rien écrire.
 
 Références verticales : Litto3D est en IGN69, HOMONIM au niveau moyen (NM) ;
@@ -24,7 +25,6 @@ dizaines de centimètres. Valeurs indicatives : ne pas utiliser pour naviguer.
 from pathlib import Path
 import argparse
 import json
-import math
 import re
 import shutil
 import subprocess
@@ -78,7 +78,7 @@ VERS_LAMBERT93 = transformation(4326, 2154)
 
 # --- Dalles Litto3D locales --------------------------------------------------
 class Dalle:
-    """Dalle MNT Litto3D à 1 m (ASCII ESRI, Lambert-93)."""
+    """Dalle MNT Litto3D à 1 ou 5 m (ASCII ESRI, Lambert-93)."""
 
     def __init__(self, chemin):
         self.chemin = chemin
@@ -88,7 +88,7 @@ class Dalle:
         self.x1 = self.x0 + self.largeur * self.pas
         self.y1 = self.y0 + self.hauteur * pas_y
         # Date d'acquisition dans le nom : sert à départager les éditions.
-        date = re.search(r"_(\d{8})_LAMB93", chemin.name)
+        date = re.search(r"_(\d{8})_L(?:AMB)?93", chemin.name)
         self.date = date.group(1) if date else "00000000"
         self.source = libelle_source(chemin)
 
@@ -128,12 +128,17 @@ def libelle_source(chemin):
     return "Litto3D"
 
 
-def lister_dalles():
-    if not DOSSIER_LITTO3D.is_dir():
+def lister_dalles(dossier=DOSSIER_LITTO3D, resolutions=(1,)):
+    if not dossier.is_dir():
         return []
-    # Seulement le MNT à 1 m (les dossiers MNT5m éventuels sont ignorés).
-    return [Dalle(chemin) for chemin in DOSSIER_LITTO3D.rglob("*_MNT_*.asc")
-            if chemin.parent.name.upper() == "MNT1M"]
+    dossiers_mnt = {f"MNT{resolution}M" for resolution in resolutions}
+    return [Dalle(chemin) for chemin in sorted(dossier.rglob("*.asc"))
+            if (chemin.parent.name.upper() in dossiers_mnt
+                and "_MNT_" in chemin.name.upper())
+            # Produit maritime Languedoc-Roussillon 2011 : bathymétrie à 5 m
+            # rangée dans des dossiers « MNS ».
+            or (5 in resolutions and chemin.parent.name.upper() == "MNS"
+                and chemin.name.upper().startswith("L3D-BATHY_"))]
 
 
 # --- Calcul de la profondeur d'un site ----------------------------------------
@@ -218,9 +223,9 @@ def emprise_paquet(identifiant, cache):
     return emprise
 
 
-def paquets_pour(sites_manquants):
+def paquets_pour(sites_manquants, dossier_litto3d=DOSSIER_LITTO3D):
     """Paquet Litto3D le plus récent couvrant chaque site sans dalle locale."""
-    cache = DOSSIER_LITTO3D / "catalogue"
+    cache = dossier_litto3d / "catalogue"
     cache.mkdir(parents=True, exist_ok=True)
     choix = {}
     for priorite, (collection, libelle) in enumerate(COLLECTIONS):
@@ -252,8 +257,8 @@ def chemin_7zip():
     raise RuntimeError("7-Zip est nécessaire pour extraire les paquets Litto3D.")
 
 
-def telecharger_paquet(paquet, sept_zip):
-    dossier = DOSSIER_LITTO3D / paquet["collection"]
+def telecharger_paquet(paquet, sept_zip, dossier_litto3d=DOSSIER_LITTO3D):
+    dossier = dossier_litto3d / paquet["collection"]
     dossier.mkdir(parents=True, exist_ok=True)
     archive = dossier / (paquet["nom"] + ".7z")
     extrait = dossier / paquet["nom"]
@@ -280,11 +285,13 @@ def telecharger_paquet(paquet, sept_zip):
         nom = ligne[7:]
         morceaux = nom.replace("\\", "/").split("/")
         if (".." in morceaux or nom.startswith(("/", "\\")) or ":" in nom
-                or "MNT1m" not in morceaux
+                or not ("MNT1m" in morceaux or (
+                    "MNS" in morceaux and morceaux[-1].startswith("L3D-BATHY_")))
                 or not nom.lower().endswith((".asc", ".prj"))):
             continue
         subprocess.run([sept_zip, "x", "-y", "-o" + str(extrait), str(archive), nom],
                        check=True, stdout=subprocess.DEVNULL)
+    extrait.mkdir(exist_ok=True)
     (extrait / "extraction_ok").touch()
     archive.unlink()  # les MNT utiles sont extraits : l'archive ne sert plus
 

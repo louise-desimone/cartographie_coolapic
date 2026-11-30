@@ -1,0 +1,146 @@
+:root {
+    color-scheme: dark;
+    font-family: system-ui, sans-serif;
+    color: #eaf5fa;
+    background: #081425;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: clamp(16px, 4vw, 44px);
+}
+
+a { color: #80e0dd; }
+a:hover { color: #d7fffd; }
+
+header h1 {
+    margin: 12px 0 2px;
+    font-size: clamp(1.85rem, 4vw, 3rem);
+    letter-spacing: -0.04em;
+}
+
+header p, .outils p, .pied p {
+    margin: 0;
+    color: #adcad7;
+}
+
+.retour { text-decoration: none; }
+
+.outils {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 20px 0 10px;
+}
+
+.outils p { font-size: 0.85rem; }
+
+button {
+    border: 1px solid #4b7387;
+    border-radius: 6px;
+    background: #142b40;
+    color: inherit;
+    font: inherit;
+    padding: 7px 11px;
+    cursor: pointer;
+}
+
+button:disabled { opacity: 0.55; cursor: default; }
+button[aria-pressed="true"] { background: #1a565c; border-color: #80e0dd; }
+
+.vue {
+    display: grid;
+    place-items: center;
+    height: clamp(340px, 63svh, 740px);
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #35576a;
+    border-radius: 12px;
+    background: radial-gradient(ellipse at 50% 40%, #213e57, #0e2135 75%);
+}
+
+.vue canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.vue canvas:active { cursor: grabbing; }
+.vue p { padding: 16px; }
+
+.repere {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 4px 8px;
+    background: #081425e8;
+    color: #f5ffff;
+    border: 1px solid #73c9c9;
+    border-radius: 6px;
+    font-size: clamp(0.7rem, 2vw, 0.85rem);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.boussole {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 52px;
+    height: 52px;
+    padding: 4px;
+    border-radius: 50%;
+    background: #081425d9;
+    border-color: #73c9c9;
+}
+.boussole svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.boussole text { fill: #f5ffff; font-size: 9px; font-weight: 700; }
+
+.repere.actif { background: #aaf2de; color: #082424; font-weight: 700; }
+
+.pied {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    margin-top: 14px;
+    font-size: 0.82rem;
+}
+
+.legende { width: min(100%, 260px); }
+.palette {
+    display: block;
+    height: 9px;
+    margin: 4px 0 3px;
+    border-radius: 5px;
+    background: linear-gradient(90deg, #8ce6dd, #32b9c2 25%, #2175a4 62.5%, #23396d);
+}
+.graduations {
+    position: relative;
+    height: 1.2em;
+    color: #adcad7;
+}
+.graduations span { position: absolute; }
+.graduations span:nth-child(2) { left: 25%; transform: translateX(-50%); }
+.graduations span:nth-child(3) { left: 62.5%; transform: translateX(-50%); }
+.graduations span:last-child { right: 0; }
+
+.pied[hidden], .legende[hidden], .legende-habitats[hidden] { display: none; }
+
+.legende-habitats {
+    display: grid;
+    gap: 4px;
+    width: min(100%, 360px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: #adcad7;
+}
+.legende-habitats li { display: flex; align-items: center; gap: 8px; }
+.legende-habitats span {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 1px solid #ffffff55;
+    border-radius: 3px;
+}

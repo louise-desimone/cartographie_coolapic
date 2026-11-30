@@ -835,6 +835,16 @@ a:focus-visible {
     margin-top: 8px;
 }
 
+.lien-relief-site {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 5px 10px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
 .photo-site-plongee {
     display: block;
     /* Largeur fixe : la fiche Leaflet s'adapte à son contenu, une largeur

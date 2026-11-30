@@ -24,6 +24,38 @@ pas disponible, utiliser `python -m http.server 8000`.
 Une connexion Internet est nécessaire : fonds de carte, bibliothèques, recherche
 d'adresses, isobathes, habitats OFB et météo sont chargés à la demande.
 
+## Générer les reliefs 3D
+
+Placez les dalles Litto3D en Lambert-93 dans `mnt/litto3d/`, avec les fichiers
+ASC dans des sous-dossiers `MNT1m` ou `MNT5m`
+(voir [mnt/LISEZMOI.md](mnt/LISEZMOI.md)). Depuis le dossier de la
+carte, lancez avec un Python qui dispose de GDAL et NumPy, par exemple le Python
+d’ArcGIS Pro depuis son invite de commandes :
+
+```powershell
+python outils/reliefs_sites.py
+```
+
+Le script traite tous les sites du GeoJSON, assemble les dalles voisines et
+conserve les zones sans mesure. La grille prend la meilleure résolution
+disponible : 1 m avec Litto3D PACA, 5 m avec la bathymétrie Languedoc-Roussillon
+2011 (Banyuls). Chaque site avec une altitude valide au point et un relief
+sous-marin exploitable obtient un lien **Voir en 3D** dans sa fiche.
+Le catalogue `relief/sites.json` et les grilles de `relief/modeles/` (environ
+1,2 Mo par site) sont à déployer avec la carte. Relancez le script après un
+ajout de site ou de dalle.
+
+La vue 3D (`relief_3d.html?site=<id>`) affiche le relief avec le nord en haut,
+une boussole, les isobathes étiquetées et, là où l'OFB les a cartographiés
+(Calanques, rade d'Hyères), les habitats marins chargés depuis le même flux WFS
+que la carte.
+
+Les options `--mnt` et `--rayon` permettent de choisir le dossier des dalles et
+l’emprise autour du site (220 m de chaque côté par défaut).
+`--telecharger` recherche les paquets manquants dans les collections
+méditerranéennes du Shom configurées dans `outils/profondeur_sites.py` et
+télécharge les paquets trouvés si 7-Zip est installé.
+
 ## Fonctionnalités
 
 À l'ouverture, la carte se cadre sur l'ensemble des sites de plongée. Par
@@ -111,9 +143,13 @@ chacun peut utiliser ce que définissent les précédents.
 | `js/sites-plongee.js` | Marqueurs, fiches, annuaire et cadrage sur les sites. |
 | `js/biodiversite-ofb.js` | Flux WFS de l'OFB, couleurs des habitats, légende. |
 | `js/controle-couches.js` | Panneau des couches, curseurs d'opacité, mémorisation des choix. |
+| `js/couleurs-habitats.js` | Couleurs des habitats OFB, partagées par la carte et la vue 3D. |
 | `js/application.js` | Démarrage. |
+| `relief_3d.html`, `js/relief.js`, `css/relief.css` | Vue 3D d'un site (Three.js) : relief, isobathes, boussole, habitats. |
+| `relief/` | Données de la vue 3D, générées par `outils/reliefs_sites.py`. |
 | `outils/profondeur_sites.py` | Calcul de la profondeur des sites (Litto3D, HOMONIM). |
-| `css/style.css` | Présentation, organisée par zones de la page. |
+| `outils/reliefs_sites.py` | Génération des grilles de la vue 3D (Litto3D). |
+| `css/style.css` | Présentation de la carte, organisée par zones de la page. |
 
 Après une modification, changer le paramètre `?v=` des fichiers dans
 `cartographie_coolapic.html` force les navigateurs à recharger les fichiers.

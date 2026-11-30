@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#081425">
+    <title>Relief 3D · Coolapic</title>
+    <link rel="stylesheet" href="css/relief.css?v=2026-11-30">
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+            }
+        }
+    </script>
+    <!-- Couleurs des habitats OFB, les mêmes que sur la carte. -->
+    <script src="js/couleurs-habitats.js?v=2026-11-30"></script>
+    <script type="module" src="js/relief.js?v=2026-11-30"></script>
+</head>
+<body>
+    <header>
+        <a class="retour" href="cartographie_coolapic.html">← Carte Coolapic</a>
+        <h1 id="nom-site">Relief 3D</h1>
+        <p id="ville-site">Relief terrestre et sous-marin</p>
+    </header>
+
+    <main>
+        <div class="outils" aria-label="Commandes de la vue">
+            <button id="reinitialiser" type="button" disabled>Recentrer</button>
+            <button id="isobathes" type="button" aria-pressed="true" disabled>Isobathes</button>
+            <button id="biodiversite" type="button" aria-pressed="false" hidden>Biodiversité</button>
+            <p id="aide-vue">Glisser pour tourner · Molette ou pincement pour zoomer</p>
+        </div>
+        <div id="vue" class="vue" aria-label="Relief interactif du site" aria-describedby="aide-vue">
+            <p id="etat" role="status">Chargement du relief…</p>
+        </div>
+        <div class="pied" id="pied" hidden>
+            <div class="legende" aria-label="Profondeur par rapport au zéro IGN69">
+                <span>Profondeur</span>
+                <span class="palette" aria-hidden="true"></span>
+                <div class="graduations" id="graduations"><span>0</span><span>10</span><span>25</span><span>40 m</span></div>
+            </div>
+            <p>
+                <span id="sources"></span>
+                <br><span id="resolution"></span> · Référence IGN69
+                <br><span id="intervalle"></span> · Les zones vides sont sans mesure.
+                <br><span id="etat-habitats">Recherche des habitats marins OFB…</span>
+            </p>
+            <ul class="legende-habitats" id="legende-habitats" aria-label="Habitats marins" hidden></ul>
+        </div>
+    </main>
+</body>
+</html>

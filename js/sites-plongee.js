@@ -89,7 +89,7 @@ function ajouterProfondeur(contenu, profondeur) {
         ". Valeurs indicatives.";
 }
 
-function creerPopupSite(proprietes) {
+function creerPopupSite(proprietes, id, avecRelief) {
     const contenu = L.DomUtil.create("div", "popup-site-plongee");
     L.DomUtil.create("strong", "", contenu).textContent = proprietes.nom;
     L.DomUtil.create("p", "", contenu).textContent =
@@ -115,6 +115,11 @@ function creerPopupSite(proprietes) {
         // pendant le chargement de l'image et reste bien placée.
         image.width = 240;
         image.height = 180;
+    }
+    if (avecRelief) {
+        const lien = L.DomUtil.create("a", "lien-relief-site", contenu);
+        lien.href = "relief_3d.html?site=" + encodeURIComponent(id);
+        lien.textContent = "Voir en 3D";
     }
     return contenu;
 }
@@ -184,7 +189,7 @@ function actualiserGeosignets() {
     sitesTrouves.forEach(creerGeosignet);
 }
 
-function chargerSitesPlongee(collection) {
+function chargerSitesPlongee(collection, sitesAvecRelief = new Set()) {
     validerCollectionSites(collection);
     sitesPlongee = collection.features
         .map(function (entite) {
@@ -200,7 +205,7 @@ function chargerSitesPlongee(collection) {
                     icon: iconeSitePlongee,
                     bubblingMouseEvents: false,
                 })
-                    .bindPopup(creerPopupSite(proprietes))
+                    .bindPopup(creerPopupSite(proprietes, entite.id, sitesAvecRelief.has(entite.id)))
                     .on("click", function (evenement) {
                         zoomerSurSite(evenement.target);
                     })

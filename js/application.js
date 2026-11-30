@@ -5,9 +5,16 @@
 
 creerControleCouches().addTo(carte);
 
-lireGeoJSON("geojson/sites_de_plongee.geojson")
-    .then(function (collection) {
-        chargerSitesPlongee(collection);
+const listeReliefs = lireGeoJSON("relief/sites.json")
+    .then((ids) => new Set(ids))
+    .catch((erreur) => {
+        console.warn("Catalogue des reliefs 3D indisponible :", erreur);
+        return new Set();
+    });
+
+Promise.all([lireGeoJSON("geojson/sites_de_plongee.geojson"), listeReliefs])
+    .then(function ([collection, sitesAvecRelief]) {
+        chargerSitesPlongee(collection, sitesAvecRelief);
         cadrerSurSites();
         masquerMessage("Chargement de la carte");
     })
