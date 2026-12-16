@@ -12,7 +12,7 @@ from osgeo import gdal
 
 from profondeur_sites import (
     DEPOT, DOSSIER_LITTO3D, FICHIER_SITES, VERS_LAMBERT93,
-    chemin_7zip, lister_dalles, paquets_pour, telecharger_paquet,
+    MNT_HOMONIM, chemin_7zip, lister_dalles, paquets_pour, telecharger_paquet,
 )
 
 
@@ -40,13 +40,15 @@ def lire_sites(chemin):
     return sites
 
 
-def reperes_sites(sites, site, altitudes, valides, pas, demi_taille):
+def reperes_sites(sites, site, altitudes, valides, pas, demi_taille, cx=None, cy=None):
     """Site choisi en premier, puis les autres sites situés sur la grille."""
     taille = 2 * demi_taille + 1
     reperes = []
+    cx = site["x"] if cx is None else cx
+    cy = site["y"] if cy is None else cy
     for autre in [site] + [s for s in sites if s["id"] != site["id"]]:
-        colonne = round((autre["x"] - site["x"]) / pas) + demi_taille
-        ligne = round((site["y"] - autre["y"]) / pas) + demi_taille
+        colonne = round((autre["x"] - cx) / pas) + demi_taille
+        ligne = round((cy - autre["y"]) / pas) + demi_taille
         if 0 <= colonne < taille and 0 <= ligne < taille and valides[ligne, colonne]:
             reperes.append({
                 "id": autre["id"], "nom": autre["nom"], "ville": autre["ville"],
@@ -56,12 +58,13 @@ def reperes_sites(sites, site, altitudes, valides, pas, demi_taille):
     return reperes
 
 
-def relief_site(site, dalles, rayon, sites=()):
+def relief_site(site, dalles, rayon, sites=(), recentrer=False, homonim=False, carre=True):
     x, y = site["x"], site["y"]
     if not any(dalle.couvre(x, y) for dalle in dalles):
         return None
 
-    voisines = [dalle for dalle in dalles if dalle.couvre(x, y, marge=rayon + 5)]
+    decalage_max = 300 if recentrer else 0
+    voisines = [dalle for dalle in dalles if dalle.couvre(x, y, marge=rayon + decalage_max + 5)]
     # Dans les recouvrements, GDAL donne la priorité au dernier raster valide.
     voisines.sort(key=lambda dalle: (-dalle.pas, dalle.date, dalle.chemin))
     # Meilleure résolution disponible autour du site (1 m avec Litto3D PACA).
@@ -69,17 +72,91 @@ def relief_site(site, dalles, rayon, sites=()):
     demi_taille = math.ceil(rayon / pas)
     taille = 2 * demi_taille + 1
     bord = (demi_taille + 0.5) * pas
+    cx, cy = x, y
+    if recentrer:
+        # Fenêtre décalée vers les mesures : on garde le site à au moins 60 m
+        # du bord et on maximise la part de grille couverte par Litto3D.
+        marge = demi_taille * pas + decalage_max
+        grand = gdal.Warp(
+            "", [str(dalle.chemin) for dalle in voisines], format="MEM",
+            srcSRS="EPSG:2154", dstSRS="EPSG:2154",
+            outputBounds=(x - marge - pas / 2, y - marge - pas / 2, x + marge + pas / 2, y + marge + pas / 2),
+            width=int(2 * marge / pas) + 1, height=int(2 * marge / pas) + 1,
+            dstNodata=NODATA, outputType=gdal.GDT_Float32, resampleAlg="near",
+        ).ReadAsArray()
+        presence = np.isfinite(grand) & (grand != NODATA)
+        cumul = np.pad(presence.cumsum(0).cumsum(1), ((1, 0), (1, 0))).astype(np.int64)
+        centre = grand.shape[0] // 2
+        meilleur = None
+        limite = int((rayon - 60) / pas)
+        for dl in range(-int(decalage_max / pas), int(decalage_max / pas) + 1, max(1, int(25 / pas))):
+            for dc in range(-int(decalage_max / pas), int(decalage_max / pas) + 1, max(1, int(25 / pas))):
+                if abs(dl) > limite or abs(dc) > limite:
+                    continue
+                l0, c0 = centre + dl - demi_taille, centre + dc - demi_taille
+                somme = (cumul[l0 + taille, c0 + taille] - cumul[l0, c0 + taille]
+                         - cumul[l0 + taille, c0] + cumul[l0, c0])
+                cle = (somme, -(dl * dl + dc * dc))
+                if meilleur is None or cle > meilleur[0]:
+                    meilleur = (cle, dl, dc)
+        _, dl, dc = meilleur
+        cx, cy = x + dc * pas, y - dl * pas
     grille = gdal.Warp(
         "", [str(dalle.chemin) for dalle in voisines], format="MEM",
         srcSRS="EPSG:2154", dstSRS="EPSG:2154",
-        outputBounds=(x - bord, y - bord, x + bord, y + bord),
+        outputBounds=(cx - bord, cy - bord, cx + bord, cy + bord),
         width=taille, height=taille, dstNodata=NODATA,
         outputType=gdal.GDT_Float32, resampleAlg="near",
     )
     altitudes = grille.ReadAsArray()
     valides = np.isfinite(altitudes) & (altitudes != NODATA)
-    if not valides[demi_taille, demi_taille]:
+    ls, cs = demi_taille + round((cy - y) / pas), demi_taille + round((x - cx) / pas)
+    if not valides[ls, cs]:
         return None
+
+    # Au large, Litto3D s'arrête : on comble les trous en mer avec le MNT de
+    # façade HOMONIM (100 m, lissé) pour que le relief ne soit pas coupé net.
+    source_homonim = False
+    estimee = np.zeros(altitudes.shape, dtype=bool)
+    if homonim and MNT_HOMONIM.exists():
+        fond = gdal.Warp(
+            "", str(MNT_HOMONIM), format="MEM", dstSRS="EPSG:2154",
+            outputBounds=(cx - bord, cy - bord, cx + bord, cy + bord),
+            width=taille, height=taille, dstNodata=NODATA,
+            outputType=gdal.GDT_Float32, resampleAlg="cubicspline",
+        ).ReadAsArray()
+        trous = ~valides & np.isfinite(fond) & (fond != NODATA) & (fond < 0)
+        if trous.any():
+            altitudes = np.where(trous, fond, altitudes)
+            valides = valides | trous
+            estimee = trous
+            source_homonim = True
+
+    # Bords propres : on rogne au plus grand carré entièrement mesuré qui
+    # contient le site (on garde au moins 40 % de la largeur demandée).
+    if carre:
+        pleines = np.pad(valides.cumsum(0).cumsum(1), ((1, 0), (1, 0))).astype(np.int64)
+        tentative = None
+        pas_cote = max(2, int(10 / pas) // 2 * 2)
+        for cote in range(taille if taille % 2 else taille - 1, int(0.15 * taille), -pas_cote):
+            candidats = []
+            for l0 in range(max(0, ls - cote + 1), min(ls, taille - cote) + 1, max(1, int(5 / pas))):
+                for c0 in range(max(0, cs - cote + 1), min(cs, taille - cote) + 1, max(1, int(5 / pas))):
+                    if (pleines[l0 + cote, c0 + cote] - pleines[l0, c0 + cote]
+                            - pleines[l0 + cote, c0] + pleines[l0, c0]) == cote * cote:
+                        candidats.append((abs(l0 + cote // 2 - ls) + abs(c0 + cote // 2 - cs), l0, c0))
+            if candidats:
+                _, l0, c0 = min(candidats)
+                tentative = (cote, l0, c0)
+                break
+        if tentative:
+            cote, l0, c0 = tentative
+            m = cote // 2
+            altitudes = altitudes[l0:l0 + cote, c0:c0 + cote]
+            valides = valides[l0:l0 + cote, c0:c0 + cote]
+            estimee = estimee[l0:l0 + cote, c0:c0 + cote]
+            cx, cy = cx + (c0 + m - demi_taille) * pas, cy - (l0 + m - demi_taille) * pas
+            demi_taille, taille = m, cote
 
     # Une cellule isolée ne suffit pas à construire une surface sous-marine.
     eau = valides & (altitudes < 0)
@@ -96,11 +173,15 @@ def relief_site(site, dalles, rayon, sites=()):
         "colonnes": taille, "lignes": taille, "pas": pas,
         # Lambert-93 du premier point (nord-ouest) : X = x0 + colonne × pas,
         # Y = y0 − ligne × pas. Sert à placer les habitats OFB sur le relief.
-        "origine_l93": [round(x - demi_taille * pas, 2), round(y + demi_taille * pas, 2)],
+        "origine_l93": [round(cx - demi_taille * pas, 2), round(cy + demi_taille * pas, 2)],
         "altitudes": [round(float(z), 2) if valide else None
                       for z, valide in zip(altitudes.flat, valides.flat)],
-        "sources": sorted({f"{dalle.source} ({dalle.pas:g} m)" for dalle in voisines}),
-        "sites": reperes_sites(sites, site, altitudes, valides, pas, demi_taille),
+        "sources": sorted({f"{dalle.source} ({dalle.pas:g} m)" for dalle in voisines}
+                         | ({"MNT de façade HOMONIM, Shom (100 m, comblement au large)"}
+                            if source_homonim else set())),
+        "sites": reperes_sites(sites, site, altitudes, valides, pas, demi_taille, cx, cy),
+        # 1 = relief estimé (HOMONIM 100 m), 0 = mesuré (Litto3D) ; ligne par ligne.
+        **({"estimee": "".join("1" if e else "0" for e in estimee.flat)} if source_homonim else {}),
     }
 
 
@@ -128,6 +209,15 @@ def main():
     analyse.add_argument("--sortie", type=Path, default=DEPOT / "relief", help="dossier de sortie")
     analyse.add_argument("--rayon", type=int, default=300,
                          help="demi-largeur en mètres autour de chaque site (300 par défaut)")
+    analyse.add_argument("--rayon-site", action="append", default=["site-cap-de-labeille=600"],
+                         metavar="ID=M", help="rayon particulier pour un site (répétable)")
+    analyse.add_argument("--recentrer", action="append", metavar="ID",
+                         default=["site-les-moyades", "site-le-dalton", "site-le-lion-de-mer"],
+                         help="sites dont la fenêtre est décalée vers les mesures (répétable)")
+    analyse.add_argument("--homonim", action="store_true",
+                         help="combler les trous en mer avec HOMONIM 100 m pour tous les sites")
+    analyse.add_argument("--homonim-site", action="append", metavar="ID", default=["site-les-pharillons"],
+                         help="sites dont les trous en mer sont comblés avec HOMONIM (répétable)")
     analyse.add_argument("--telecharger", action="store_true",
                          help="cherche et télécharge les paquets Shom manquants (7-Zip requis)")
     options = analyse.parse_args()
@@ -154,8 +244,11 @@ def main():
     modeles = options.sortie / "modeles"
     modeles.mkdir(exist_ok=True)
     disponibles = []
+    rayons = {k: int(v) for k, v in (a.split('=') for a in options.rayon_site)}
     for site in sites:
-        relief = relief_site(site, dalles, options.rayon, sites)
+        relief = relief_site(site, dalles, rayons.get(site['id'], options.rayon), sites,
+                             site['id'] in options.recentrer,
+                             options.homonim or site['id'] in options.homonim_site)
         if relief is None:
             print(f"  {site['nom']} : couverture Litto3D exploitable absente des dalles locales.")
             continue

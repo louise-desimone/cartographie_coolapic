@@ -3,7 +3,7 @@ const etat = document.getElementById("etat");
 const boutonRecentrer = document.getElementById("reinitialiser");
 const boutonIsobathes = document.getElementById("isobathes");
 
-function creerTerrain(THREE, { colonnes, lignes, pas, altitudes }, profondeurMax) {
+function creerTerrain(THREE, { colonnes, lignes, pas, altitudes, estimee }, profondeurMax) {
     const positions = new Float32Array(altitudes.length * 3);
     const couleurs = new Float32Array(positions.length);
     const triangles = [];
@@ -14,6 +14,8 @@ function creerTerrain(THREE, { colonnes, lignes, pas, altitudes }, profondeurMax
     const cote = new THREE.Color("#cbb891");
     const sommet = new THREE.Color("#687c52");
     const couleur = new THREE.Color();
+    // Relief estimé (MNT de façade 100 m) : teinte pâle pour le distinguer des mesures.
+    const teinteEstimee = new THREE.Color("#d9e2ef");
 
     altitudes.forEach((altitude, index) => {
         if (altitude === null) return;
@@ -31,6 +33,7 @@ function creerTerrain(THREE, { colonnes, lignes, pas, altitudes }, profondeurMax
             const [maximum, couleurMax] = palette[suivant];
             couleur.copy(couleurMin).lerp(couleurMax, (profondeur - minimum) / (maximum - minimum));
         }
+        if (estimee && estimee[index] === "1") couleur.lerp(teinteEstimee, 0.55);
         couleurs.set([couleur.r, couleur.g, couleur.b], index * 3);
     });
 
@@ -261,7 +264,8 @@ function afficherRelief(THREE, OrbitControls, grille) {
         document.getElementById("ville-site").textContent =
             siteActif.ville + " · Relief terrestre et sous-marin";
     }
-    document.getElementById("sources").textContent = grille.sources.join(" / ") + " · IGN / Shom";
+    document.getElementById("sources").textContent = grille.sources.join(" / ") + " · IGN / Shom"
+        + (grille.estimee ? " · Zones pâles : relief estimé, peu précis" : "");
     document.getElementById("resolution").textContent = "Grille affichée au pas de " + grille.pas + " m";
     document.getElementById("intervalle").textContent = "Isobathes tous les " + intervalle + " m";
     const graduations = document.getElementById("graduations").children;
