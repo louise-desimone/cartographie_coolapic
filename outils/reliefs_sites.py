@@ -58,7 +58,7 @@ def reperes_sites(sites, site, altitudes, valides, pas, demi_taille, cx=None, cy
     return reperes
 
 
-def relief_site(site, dalles, rayon, sites=(), recentrer=False, homonim=False, carre=True):
+def relief_site(site, dalles, rayon, sites=(), recentrer=False, homonim=False, carre=True, inclure=()):
     x, y = site["x"], site["y"]
     if not any(dalle.couvre(x, y) for dalle in dalles):
         return None
@@ -138,13 +138,19 @@ def relief_site(site, dalles, rayon, sites=(), recentrer=False, homonim=False, c
         pleines = np.pad(valides.cumsum(0).cumsum(1), ((1, 0), (1, 0))).astype(np.int64)
         tentative = None
         pas_cote = max(2, int(10 / pas) // 2 * 2)
+        # Cases à garder dans le carré : le site et les sites à inclure.
+        cases = [(ls, cs)] + [(demi_taille + round((cy - a["y"]) / pas),
+                               demi_taille + round((a["x"] - cx) / pas)) for a in inclure]
+        lmin, lmax = min(c[0] for c in cases), max(c[0] for c in cases)
+        cmin, cmax = min(c[1] for c in cases), max(c[1] for c in cases)
+        lc, cc = (lmin + lmax) // 2, (cmin + cmax) // 2
         for cote in range(taille if taille % 2 else taille - 1, int(0.15 * taille), -pas_cote):
             candidats = []
-            for l0 in range(max(0, ls - cote + 1), min(ls, taille - cote) + 1, max(1, int(5 / pas))):
-                for c0 in range(max(0, cs - cote + 1), min(cs, taille - cote) + 1, max(1, int(5 / pas))):
+            for l0 in range(max(0, lmax - cote + 1), min(lmin, taille - cote) + 1, max(1, int(5 / pas))):
+                for c0 in range(max(0, cmax - cote + 1), min(cmin, taille - cote) + 1, max(1, int(5 / pas))):
                     if (pleines[l0 + cote, c0 + cote] - pleines[l0, c0 + cote]
                             - pleines[l0 + cote, c0] + pleines[l0, c0]) == cote * cote:
-                        candidats.append((abs(l0 + cote // 2 - ls) + abs(c0 + cote // 2 - cs), l0, c0))
+                        candidats.append((abs(l0 + cote // 2 - lc) + abs(c0 + cote // 2 - cc), l0, c0))
             if candidats:
                 _, l0, c0 = min(candidats)
                 tentative = (cote, l0, c0)
@@ -209,7 +215,7 @@ def main():
     analyse.add_argument("--sortie", type=Path, default=DEPOT / "relief", help="dossier de sortie")
     analyse.add_argument("--rayon", type=int, default=300,
                          help="demi-largeur en mètres autour de chaque site (300 par défaut)")
-    analyse.add_argument("--rayon-site", action="append", default=["site-cap-de-labeille=600"],
+    analyse.add_argument("--rayon-site", action="append", default=["site-cap-de-labeille=600", "site-seynerolles=450"],
                          metavar="ID=M", help="rayon particulier pour un site (répétable)")
     analyse.add_argument("--recentrer", action="append", metavar="ID",
                          default=["site-les-moyades", "site-le-dalton", "site-le-lion-de-mer"],
@@ -218,6 +224,13 @@ def main():
                          help="combler les trous en mer avec HOMONIM 100 m pour tous les sites")
     analyse.add_argument("--homonim-site", action="append", metavar="ID", default=["site-les-pharillons"],
                          help="sites dont les trous en mer sont comblés avec HOMONIM (répétable)")
+    analyse.add_argument("--inclure", action="append", default=[
+                             "site-boulegeade=site-les-moyades", "site-les-moyades=site-boulegeade",
+                             "site-la-balise-cannonier-sud=site-petite-calanque",
+                             "site-petite-calanque=site-la-balise-cannonier-sud",
+                             "site-seynerolles=site-petite-calanque",
+                         ],
+                         metavar="ID=AUTRE", help="garde AUTRE visible dans la vue de ID (répétable)")
     analyse.add_argument("--telecharger", action="store_true",
                          help="cherche et télécharge les paquets Shom manquants (7-Zip requis)")
     options = analyse.parse_args()
@@ -244,11 +257,17 @@ def main():
     modeles = options.sortie / "modeles"
     modeles.mkdir(exist_ok=True)
     disponibles = []
+    visibles = {}
+    for a in options.inclure:
+        k, v = a.split('=')
+        visibles.setdefault(k, []).append(v)
+    par_id = {s['id']: s for s in sites}
     rayons = {k: int(v) for k, v in (a.split('=') for a in options.rayon_site)}
     for site in sites:
         relief = relief_site(site, dalles, rayons.get(site['id'], options.rayon), sites,
                              site['id'] in options.recentrer,
-                             options.homonim or site['id'] in options.homonim_site)
+                             options.homonim or site['id'] in options.homonim_site,
+                             inclure=[par_id[i] for i in visibles.get(site['id'], [])])
         if relief is None:
             print(f"  {site['nom']} : couverture Litto3D exploitable absente des dalles locales.")
             continue
